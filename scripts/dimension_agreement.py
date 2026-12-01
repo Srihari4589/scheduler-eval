@@ -29,6 +29,11 @@ DIMENSIONS = ("quant", "qual", "implicit", "overall")
 MACHINE_SOURCES = ("grader", "judge")
 
 
+def _key(r: dict) -> tuple:
+    """A case is one scenario in one run: repeated runs must not collapse into one case."""
+    return (r["task"], r.get("run_id", ""), r["case_id"])
+
+
 def load_rows(paths: list[str]) -> list[dict]:
     rows = []
     for p in paths:
@@ -39,11 +44,11 @@ def load_rows(paths: list[str]) -> list[dict]:
 
 
 def human_consensus(rows: list[dict], dimension: str) -> tuple[dict[tuple, str], int]:
-    """{(task, case_id): label} by majority vote of human raters, plus the number of ties."""
+    """{(task, run_id, case_id): label} by majority vote of human raters, plus the number of ties."""
     votes: dict[tuple, list[str]] = defaultdict(list)
     for r in rows:
         if r.get("source") == "human" and r["dimension"] == dimension and r["label"] in ("pass", "fail"):
-            votes[(r["task"], r["case_id"])].append(r["label"])
+            votes[_key(r)].append(r["label"])
     consensus, ties = {}, 0
     for key, labels in votes.items():
         top = Counter(labels).most_common()
@@ -55,17 +60,17 @@ def human_consensus(rows: list[dict], dimension: str) -> tuple[dict[tuple, str],
 
 
 def machine_labels(rows: list[dict], dimension: str) -> dict[str, dict[tuple, str]]:
-    """{rater: {(task, case_id): label}} for machine raters on one dimension."""
+    """{rater: {(task, run_id, case_id): label}} for machine raters on one dimension."""
     out: dict[str, dict[tuple, str]] = defaultdict(dict)
     if dimension != "overall":
         for r in rows:
             if r.get("source") in MACHINE_SOURCES and r["dimension"] == dimension and r["label"] in ("pass", "fail"):
-                out[r["rater"]][(r["task"], r["case_id"])] = r["label"]
+                out[r["rater"]][_key(r)] = r["label"]
         return dict(out)
     per_case: dict[tuple, dict[tuple, list[str]]] = defaultdict(lambda: defaultdict(list))
     for r in rows:
         if r.get("source") in MACHINE_SOURCES and r["dimension"] != "overall" and r["label"] in ("pass", "fail"):
-            per_case[r["rater"]][(r["task"], r["case_id"])].append(r["label"])
+            per_case[r["rater"]][_key(r)].append(r["label"])
     for rater, cases in per_case.items():
         for key, labels in cases.items():
             out[rater][key] = "fail" if "fail" in labels else "pass"
