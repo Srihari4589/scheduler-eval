@@ -127,16 +127,35 @@ def build_review_html(runs: list[tuple[str, dict]]) -> str:
     <h1>scheduler_eval — Human Review</h1>
     <p>Label each case as Good or Bad based on whether you'd accept this schedule from a competent human assistant.</p>
     <p>Consider: buffer time, meeting grouping, energy management, fairness, practicality — not just hard constraint satisfaction.</p>
-    <button id="export" onclick="exportLabels()">Export Labels (JSON)</button>
+    <button id="export" onclick="exportLabels()">Export Labels (JSON)</button> <strong id="count"></strong>
     <div id="cases">
         {''.join(cases_html)}
     </div>
     <script>
-        const labels = {{}};
+        const STORE = 'scheduler_eval_labels';
+        let labels = {{}};
+        // Progress is saved in this browser, so reloading or closing the page keeps the labels.
+        try {{ labels = JSON.parse(localStorage.getItem(STORE) || '{{}}'); }} catch (e) {{ labels = {{}}; }}
+        function show(caseId, verdict) {{
+            const el = document.getElementById('label-' + caseId);
+            if (el) el.textContent = '→ ' + verdict.toUpperCase();
+        }}
         function label(caseId, key, verdict) {{
             labels[key] = verdict;
-            document.getElementById('label-' + caseId).textContent = '→ ' + verdict.toUpperCase();
+            try {{ localStorage.setItem(STORE, JSON.stringify(labels)); }} catch (e) {{}}
+            show(caseId, verdict);
+            updateCount();
         }}
+        function updateCount() {{
+            document.getElementById('count').textContent = Object.keys(labels).length + ' labeled';
+        }}
+        document.querySelectorAll('.case').forEach(c => {{
+            const n = c.id.replace('case-', '');
+            const btn = c.querySelector('button');
+            const m = btn && btn.getAttribute('onclick').match(/'([^']+)'/);
+            if (m && labels[m[1]]) show(n, labels[m[1]]);
+        }});
+        updateCount();
         function exportLabels() {{
             const data = JSON.stringify(labels, null, 2);
             const blob = new Blob([data], {{type: 'application/json'}});
