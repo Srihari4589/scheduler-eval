@@ -31,7 +31,7 @@ def test_majority_vote_and_ties():
         row("b", "h1", "overall", "fail", "human"), row("b", "h2", "overall", "pass", "human"),
     ]
     consensus, ties = da.human_consensus(rows, "overall")
-    assert consensus == {("scheduler", "a"): "fail"}
+    assert consensus == {("scheduler", "", "a"): "fail"}
     assert ties == 1
 
 
@@ -41,7 +41,7 @@ def test_machine_overall_is_fail_if_any_dimension_fails_and_na_is_skipped():
         row("b", "grader", "quant", "pass", "grader"), row("b", "grader", "implicit", "na", "grader"),
     ]
     m = da.machine_labels(rows, "overall")["grader"]
-    assert m == {("scheduler", "a"): "fail", ("scheduler", "b"): "pass"}
+    assert m == {("scheduler", "", "a"): "fail", ("scheduler", "", "b"): "pass"}
 
 
 def test_report_per_dimension_catches_a_weak_dimension():
@@ -59,3 +59,25 @@ def test_report_per_dimension_catches_a_weak_dimension():
 def test_small_samples_are_flagged():
     rows = [row("a", "grader", "quant", "fail", "grader"), row("a", "h1", "quant", "fail", "human")]
     assert da.report(rows, min_n=20)[0]["small"] is True
+
+
+def test_repeated_runs_are_separate_cases():
+    """Five runs of the same scenario are five cases, not one (case_id repeats across runs)."""
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "dimension_agreement", Path(__file__).resolve().parents[1] / "scripts" / "dimension_agreement.py")
+    da = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(da)
+
+    def row(run, who, source, label, dim):
+        return {"task": "t", "run_id": run, "case_id": "c", "rater": who,
+                "dimension": dim, "label": label, "note": "", "source": source}
+
+    rows = []
+    for run, human in (("r1", "fail"), ("r2", "pass"), ("r3", "fail")):
+        rows.append(row(run, "ann", "human", human, "overall"))
+        rows.append(row(run, "grader", "grader", "pass", "quant"))
+    res = da.report(rows)
+    assert res[0]["n"] == 3 and res[0]["human_fail"] == 2 and res[0]["fn"] == 2

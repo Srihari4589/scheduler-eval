@@ -5,7 +5,7 @@ Usage:
     python scripts/inter_rater.py artifacts/labels/*.jsonl --dimension overall
 
 Only rows with label pass/fail are compared (`na` is skipped). Raters are paired on
-(task, case_id, dimension). Prints raw agreement AND kappa, because raw agreement
+(task, run_id, case_id, dimension). Prints raw agreement AND kappa, because raw agreement
 alone looks good when most labels are the same class.
 """
 
@@ -47,7 +47,7 @@ def pairwise(rows: list[dict], dimension: str, human_only: bool = True) -> list[
             continue
         if human_only and r.get("source") != "human":
             continue
-        by_rater[r["rater"]][(r["task"], r["case_id"])] = r["label"]
+        by_rater[r["rater"]][(r["task"], r.get("run_id", ""), r["case_id"])] = r["label"]
 
     results = []
     for r1, r2 in itertools.combinations(sorted(by_rater), 2):
