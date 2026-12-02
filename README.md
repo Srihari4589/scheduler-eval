@@ -193,19 +193,40 @@ python scripts/measure_agreement.py human_labels.json       # judge vs human P/R
 
 The label format and what each dimension means are in `docs/WHAT_GOOD_MEANS.md`.
 
+## Results (as of 2026-11-30)
+
+Full detail and caveats are in `EXPERIMENT_LOG.md`. In short:
+
+| Question | Answer so far |
+|---|---|
+| Do schedules follow the rules? | GPT6 Luna: 65 of 66 cases. Gemini: 12 of 12. No-AI test agent: 0 of 6. |
+| Does the judge catch planted mistakes? | Luna: recall 0.96, precision 0.96, false-positive 0.20 (5 good probes only). Stubborn control: recall 0.00. |
+| Do two people agree on schedule quality? | 63% on 30 cases, Cohen's kappa 0.27 (weak). The rubric is unclear about buffer time vs grouping. |
+| Do the automatic evaluators agree with people? | No. The code grader flagged 0 of the cases people marked bad; the Luna judge flagged 1 of 15 and 1 of 14. |
+
+Limits: 30 cases from 6 easy scenarios, two raters, a simulated user. One rater's labels
+followed suggestions from an AI assistant; the other rater's labels are independent.
+
+To judge saved runs with a model and compare with human labels:
+```bash
+export OPENAI_API_KEY=...  OPENAI_MODEL=<exact model id>
+python scripts/judge_saved_runs.py artifacts/runs/<run>.json ...
+python scripts/dimension_agreement.py artifacts/labels/*.<rater>.jsonl artifacts/labels/*.llm_judge.jsonl
+```
+
 ## What this repo does NOT yet cover
 
 This covers Level 1 (unit tests) and the tooling for Level 2 (judge + human labels)
 from Hamel's eval workflow (https://hamel.dev/blog/posts/evals/index.html). Still
 missing:
 
-- **Real human labels from 2+ people.** The tooling exists; the labeled data and
-  the agreement numbers do not yet. This is the main open deliverable.
+- **More human labels.** 30 cases are labeled by 2 people (kappa 0.27). That is a start,
+  not enough: more raters, and a clearer rubric, are needed.
 - **Hosted tracing.** Traces are local JSONL; the optional Langfuse export was verified once on the fixture benchmark only (SDK 4.17), not on real Gemini runs.
 - **A/B testing** - compare `planner_v1.txt` against a second prompt version, or one
   model against another, properly (fixed test set, multiple repeats).
-- **Judge vs humans.** `evaluate_judge.py` only shows the judge catches planted
-  defects; whether it agrees with people is still unmeasured.
+- **A tuned judge.** Judge vs humans is now measured (the Luna judge flagged 1 of 15 and
+  1 of 14 cases people marked bad), but the judge prompt has not been tuned or retested.
 
 See `KNOWN_ISSUES.md` for other limitations.
 
